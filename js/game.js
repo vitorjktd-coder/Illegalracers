@@ -17,6 +17,25 @@ const START_LANE = 3.75;
 const FINISH = TRACK.finishZ;
 const RACE_LENGTH = TRACK.length;
 
+// Separating-axis test for two 2D oriented boxes. Each box is
+// { x, z, yaw, hw, hl }: hw spans the right axis, hl the forward axis.
+function obbOverlap(a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z;
+  const ac = Math.cos(a.yaw), as = Math.sin(a.yaw);
+  const bc = Math.cos(b.yaw), bs = Math.sin(b.yaw);
+  const axes = [
+    [ac, -as], [-as, -ac],
+    [bc, -bs], [-bs, -bc]
+  ];
+  for (let i = 0; i < 4; i++) {
+    const nx = axes[i][0], nz = axes[i][1];
+    const ra = a.hw * Math.abs(ac * nx - as * nz) + a.hl * Math.abs(-as * nx - ac * nz);
+    const rb = b.hw * Math.abs(bc * nx - bs * nz) + b.hl * Math.abs(-bs * nx - bc * nz);
+    if (Math.abs(dx * nx + dz * nz) > ra + rb) return false;
+  }
+  return true;
+}
+
 const isTouch = (() => {
   if (new URLSearchParams(location.search).has('touch')) return true;
   return window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -163,7 +182,7 @@ export class Game {
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.18;
+    renderer.toneMappingExposure = 1.24;
     renderer.setClearColor(0x02040a, 1);
     renderer.shadowMap.enabled = false;
     this.renderer = renderer;
@@ -188,7 +207,7 @@ export class Game {
 
   applyPixelRatio() {
     if (!this.renderer) return;
-    const cap = this.quality === 'low' ? (isMobile ? .92 : 1) : (isMobile ? 1.1 : 1.35);
+    const cap = this.quality === 'low' ? (isMobile ? .84 : .95) : (isMobile ? 1 : 1.3);
     const base = Math.min(window.devicePixelRatio || 1, cap);
     this.dpr = base * this.pixelScale;
     this.renderer.setPixelRatio(this.dpr);
@@ -385,11 +404,13 @@ export class Game {
   getInput() {
     const k = this.keys;
     const touch = this.touchInput;
-    const gas = k.has('KeyW') || k.has('ArrowUp') || touch.gas;
+    const nitro = k.has('ShiftLeft') || k.has('ShiftRight') || touch.nitro;
+    // Nitro doubles as throttle so a thumb (or Shift key) can boost without
+    // holding the gas control at the same time.
+    const gas = k.has('KeyW') || k.has('ArrowUp') || touch.gas || nitro;
     const brake = k.has('KeyS') || k.has('ArrowDown') || touch.brake;
     const left = k.has('KeyA') || k.has('ArrowLeft') || touch.left;
     const right = k.has('KeyD') || k.has('ArrowRight') || touch.right;
-    const nitro = k.has('ShiftLeft') || k.has('ShiftRight') || touch.nitro;
     const handbrake = k.has('Space') || touch.handbrake;
     return { gas, brake, steer: (left ? 1 : 0) - (right ? 1 : 0), nitro, handbrake };
   }
@@ -499,7 +520,7 @@ export class Game {
 
   addHeadlight(car) {
     const length = car.userData.length || 4.5;
-    const spot = new THREE.SpotLight(0xffe8bb, 105, 82, .5, .62, 1.25);
+    const spot = new THREE.SpotLight(0xffe8bb, 155, 94, .56, .66, 1.2);
     spot.position.set(0, .86, -length / 2 + .1);
     const target = new THREE.Object3D();
     target.position.set(0, .1, -28);
@@ -839,13 +860,22 @@ export class Game {
   checkCollisions() {
     const p = this.player;
     if (p.hitCooldown > 0) return;
-    const halfW = .95, halfL = 2.25;
+    const style = this.playerDef?.style || { width: 1.86, length: 4.58 };
+    // Oriented body boxes so contact matches the car at any drift angle.
+    // A small inset keeps mirror-to-mirror grazes forgiving.
+    const playerBox = {
+      x: p.x, z: p.z, yaw: p.yaw,
+      hw: style.width * .48, hl: style.length * .48
+    };
     // construction / collision areas
     for (const o of this.world.obstacles) {
-      if (Math.abs(p.x - o.x) < o.w / 2 + halfW && Math.abs(p.z - o.z) < o.l / 2 + halfL) {
+      const box = { x: o.x, z: o.z, yaw: 0, hw: o.w / 2, hl: o.l / 2 };
+      if (obbOverlap(playerBox, box)) {
+        const side = Math.sign(p.x - o.x) || 1;
         p.z += 1.4;
+        p.x += side * .5;
         p.vLong *= .48;
-        p.vLat += (p.x - o.x) * .8;
+        p.vLat += side * 2.2;
         p.hitCooldown = .55;
         this.shake = Math.max(this.shake, 1.35);
         this.flash = Math.max(this.flash, .22);
@@ -856,9 +886,13 @@ export class Game {
       }
     }
     // traffic
+    const reach = playerBox.hl + 2.6;
     for (const t of this.traffic.cars) {
       if (!t) continue;
-      if (Math.abs(p.x - t.x) < halfW + .94 && Math.abs(p.z - t.z) < halfL + 2.1) {
+      // Cheap broad phase before the separating-axis test.
+      if (Math.abs(p.x - t.x) > 3.4 || Math.abs(p.z - t.z) > reach) continue;
+      const box = { x: t.x, z: t.z, yaw: t.dir === -1 ? Math.PI : 0, hw: .88, hl: 2.0 };
+      if (obbOverlap(playerBox, box)) {
         const side = Math.sign(p.x - t.x) || 1;
         p.x += side * .55;
         p.vLong *= t.dir === -1 ? .34 : .6;
@@ -876,7 +910,9 @@ export class Game {
     // rivals
     for (const r of this.rivals) {
       if (r.finished) continue;
-      if (Math.abs(p.x - r.x) < 1.9 && Math.abs(p.z - r.z) < 4.3) {
+      const rs = r.def.style;
+      const box = { x: r.x, z: r.z, yaw: r.yaw, hw: rs.width * .48, hl: rs.length * .48 };
+      if (obbOverlap(playerBox, box)) {
         const side = Math.sign(p.x - r.x) || 1;
         p.x += side * .45;
         r.x -= side * .35;
@@ -892,7 +928,8 @@ export class Game {
     }
     // police
     for (const cop of this.police) {
-      if (Math.abs(p.x - cop.x) < 2.25 && Math.abs(p.z - cop.z) < 4.5) {
+      const box = { x: cop.x, z: cop.z, yaw: cop.yaw, hw: .92, hl: 2.15 };
+      if (obbOverlap(playerBox, box)) {
         const side = Math.sign(p.x - cop.x) || 1;
         p.x += side * .6;
         p.vLat += side * 2.8;
@@ -1064,13 +1101,16 @@ export class Game {
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     const bx = Math.sin(yaw), bz = Math.cos(yaw);
     const rx = Math.cos(yaw), rz = -Math.sin(yaw);
-    const dist = 6.05 + sn * 1.0 + nitro * .35 + (parked ? 1.35 : 0);
-    const height = 2.16 + sn * .18 + (parked ? .3 : 0);
-    const sway = Math.sin(this.time * 1.9) * .035 + p.steer * .09;
-    const targetX = p.x + bx * dist + rx * sway;
+    const dist = 4.65 + sn * .8 + nitro * .3 + (parked ? 1.05 : 0);
+    const height = 1.8 + sn * .14 + (parked ? .22 : 0);
+    const sway = Math.sin(this.time * 1.9) * .03 + p.steer * .075;
+    const lambda = parked ? 5 : 12;
+    // Feed-forward the camera toward the car's travel so damping lag does not
+    // stretch the chase distance at speed.
+    const lagComp = parked ? 0 : clamp(Math.max(p.vLong, 0) / lambda, 0, 5);
+    const targetX = p.x + bx * dist + rx * sway + fx * lagComp;
     const targetY = height + Math.sin(this.time * 12) * sn * .006;
-    const targetZ = p.z + bz * dist + rz * sway;
-    const lambda = parked ? 5 : 10;
+    const targetZ = p.z + bz * dist + rz * sway + fz * lagComp;
     this.camera.position.x = damp(this.camera.position.x, targetX, lambda, dt);
     this.camera.position.y = damp(this.camera.position.y, targetY, lambda, dt);
     this.camera.position.z = damp(this.camera.position.z, targetZ, lambda, dt);
@@ -1082,13 +1122,13 @@ export class Game {
       this.camera.position.z += Math.sin(t * 1.3) * shakeAmt * .12;
     }
     this.shake = Math.max(0, this.shake - dt * 3.3);
-    const lookX = p.x + fx * (8 + sn * 4) + rx * p.steer * .5;
-    const lookY = (parked ? 1.2 : .9) + Math.sin(this.time * 3) * .015;
-    const lookZ = p.z + fz * (8 + sn * 4);
+    const lookX = p.x + fx * (6.4 + sn * 3.4) + rx * p.steer * .45;
+    const lookY = (parked ? 1.1 : .84) + Math.sin(this.time * 3) * .015;
+    const lookZ = p.z + fz * (6.4 + sn * 3.4);
     this.cameraRoll = damp(this.cameraRoll, -p.steer * .024 - p.vLat * .0028, 6, dt);
     this.camera.up.set(Math.sin(this.cameraRoll), Math.cos(this.cameraRoll), 0);
     this.camera.lookAt(lookX, lookY, lookZ);
-    const targetFov = 60 + sn * 10 + nitro * 4.5;
+    const targetFov = 61 + sn * 10 + nitro * 4.5;
     this.camera.fov = damp(this.camera.fov, targetFov, 5, dt);
     this.camera.updateProjectionMatrix();
   }
@@ -1273,9 +1313,9 @@ export class Game {
     if (!p) return;
     const yaw = p.yaw;
     const bx = Math.sin(yaw), bz = Math.cos(yaw);
-    this.camera.position.x = damp(this.camera.position.x, p.x + bx * 7.2 + 1.2, 2, dt);
-    this.camera.position.y = damp(this.camera.position.y, 2.8, 2, dt);
-    this.camera.position.z = damp(this.camera.position.z, p.z + bz * 7.2, 2, dt);
+    this.camera.position.x = damp(this.camera.position.x, p.x + bx * 6.1 + 1.0, 2.4, dt);
+    this.camera.position.y = damp(this.camera.position.y, 2.35, 2.4, dt);
+    this.camera.position.z = damp(this.camera.position.z, p.z + bz * 6.1, 2.4, dt);
     this.camera.up.set(0, 1, 0);
     this.camera.lookAt(p.x, .8, p.z - 4);
     this.camera.fov = damp(this.camera.fov, 56, 2, dt);
