@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no, maximum-scale=1">
+  <meta name="theme-color" content="#05070c">
+  <meta name="description" content="Illegal Racers: Verdugo Nights — a PS2-inspired illegal night drag racing game.">
+  <title>ILLEGAL RACERS // Verdugo Nights</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2305070c'/%3E%3Cpath d='M10 44 22 18h10l-5 13h14l5-13h10L44 46H24l6-15H20l-6 13z' fill='%23ff5a1f'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <div id="stage" aria-label="Illegal Racers game">
+      <canvas id="game-canvas"></canvas>
+
+      <div id="fx-layer" aria-hidden="true">
+        <div id="fx-speedlines"></div>
+        <div id="fx-grain"></div>
+        <div id="fx-scanlines"></div>
+        <div id="fx-vignette"></div>
+        <div id="fx-flash"></div>
+        <div id="fx-siren"></div>
+      </div>
+
+      <!-- MAIN MENU / GARAGE -->
+      <section id="menu" class="screen menu">
+        <div class="menu-top">
+          <div class="brand">
+            <div class="brand-kicker"><i></i> VERDUGO CITY <span>//</span> STREET DIVISION</div>
+            <h1><span>ILLEGAL</span><em>RACERS</em></h1>
+            <div class="brand-sub">MIDNIGHT <b>//</b> BOULEVARD</div>
+          </div>
+          <div class="menu-meta">
+            <div class="event-card">
+              <span class="eyebrow">EVENT 01 / NIGHT</span>
+              <strong>VERDUGO BLVD</strong>
+              <small>DRAG <b>2.6 KM</b> &nbsp;•&nbsp; 3 RIVALS &nbsp;•&nbsp; HEAT 2</small>
+            </div>
+            <button id="sound-btn" class="icon-btn" aria-label="Toggle sound" title="Sound">
+              <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zm-2.5-8v2.1a6.5 6.5 0 0 1 0 11.8V20a8.5 8.5 0 0 0 0-16z"/></svg>
+            </button>
+            <button id="quality-btn" class="icon-btn text-icon" aria-label="Toggle quality" title="Graphics quality">HQ</button>
+          </div>
+        </div>
+
+        <div class="menu-side-mark" aria-hidden="true">
+          <span>34.0522° N</span><span>118.2437° W</span><span>02:47 AM</span>
+        </div>
+
+        <div class="menu-bottom">
+          <div class="garage-panel">
+            <div class="panel-label"><span>SELECT YOUR MACHINE</span><b id="car-count">01 / 04</b></div>
+            <div id="car-list" class="car-list"></div>
+            <div class="menu-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> DRIVE <span>/</span> <kbd>SHIFT</kbd> NITRO <span>/</span> <kbd>SPACE</kbd> DRIFT</div>
+          </div>
+
+          <aside class="stats-panel">
+            <div class="car-title">
+              <span id="car-manufacturer">NISSAN</span>
+              <h2 id="car-name">SKYLINE GT-R R34</h2>
+              <small id="car-subtitle">RB26DETT // ATTESA E-TS</small>
+            </div>
+            <div id="car-specs" class="specs"></div>
+            <div class="race-facts">
+              <div><span>DISTANCE</span><b>2.6 KM</b></div>
+              <div><span>DRIVETRAIN</span><b id="car-drive">AWD</b></div>
+              <div><span>POWER</span><b id="car-hp">276 HP</b></div>
+            </div>
+            <button id="start-race" class="start-btn">
+              <span>START RACE</span>
+              <small>HOLD GAS ON GREEN</small>
+            </button>
+          </aside>
+        </div>
+      </section>
+
+      <!-- RACE HUD -->
+      <section id="hud" class="hud hidden" aria-label="Race HUD">
+        <div class="hud-top">
+          <div class="race-id">
+            <span class="eyebrow">VERDUGO BLVD // DRAG</span>
+            <strong id="position">4TH</strong>
+            <small>OF 4</small>
+          </div>
+          <div class="progress-block">
+            <div class="progress-labels"><span>START</span><b id="progress-text">0 M</b><span>FINISH</span></div>
+            <div class="progress-track"><i id="progress-fill"></i><em id="progress-player"></em><span class="finish-mark"></span></div>
+          </div>
+          <div class="heat-block">
+            <span class="eyebrow">HEAT LEVEL</span>
+            <div id="heat-stars" class="heat-stars" aria-label="Wanted level">★★★★★</div>
+            <small id="police-status">NO PURSUIT</small>
+          </div>
+          <button id="pause-btn" class="pause-btn" aria-label="Pause">II</button>
+        </div>
+
+        <div class="map-wrap">
+          <div class="map-head"><span>LIVE MAP</span><b>N</b></div>
+          <canvas id="minimap" width="220" height="120"></canvas>
+        </div>
+
+        <div class="timer-wrap">
+          <span>RACE TIME</span>
+          <strong id="race-time">00:00.00</strong>
+          <small id="best-time">BEST --:--.--</small>
+        </div>
+
+        <div id="drift-badge" class="drift-badge"><span>DRIFT</span><b id="drift-score">0</b><small id="drift-mult">x1.0</small></div>
+
+        <div id="event-toast" class="event-toast"></div>
+
+        <div class="speedo">
+          <div class="speedo-glow"></div>
+          <svg class="tach" viewBox="0 0 200 200" aria-hidden="true">
+            <circle class="tach-bg" cx="100" cy="100" r="78"></circle>
+            <circle id="tach-fill" class="tach-fill" cx="100" cy="100" r="78"></circle>
+            <g id="tach-ticks"></g>
+          </svg>
+          <div class="speed-readout"><strong id="speed">000</strong><span>KM/H</span></div>
+          <div class="gear-readout"><span>GEAR</span><b id="gear">1</b></div>
+          <div class="nitro-block">
+            <div class="nitro-label"><span>N<sub>2</sub>O</span><b id="boost-label">READY</b></div>
+            <div class="nitro-track"><i id="nitro-fill"></i><em></em></div>
+          </div>
+          <div class="car-badge"><span id="hud-car-make">NISSAN</span><b id="hud-car-name">SKYLINE R34</b></div>
+        </div>
+
+        <div id="countdown" class="countdown hidden">
+          <strong id="countdown-text">3</strong>
+          <small id="countdown-sub">HOLD GAS TO LAUNCH</small>
+        </div>
+      </section>
+
+      <!-- TOUCH CONTROLS -->
+      <section id="touch-controls" class="touch-controls hidden" aria-label="Touch controls">
+        <div class="steer-cluster">
+          <button class="touch-btn steer-btn" data-control="left" aria-label="Steer left">
+            <svg viewBox="0 0 32 32"><path d="M20 4 8 16l12 12V4z"/></svg><span>LEFT</span>
+          </button>
+          <button class="touch-btn steer-btn" data-control="right" aria-label="Steer right">
+            <svg viewBox="0 0 32 32"><path d="M12 4l12 12-12 12V4z"/></svg><span>RIGHT</span>
+          </button>
+        </div>
+        <div class="pedal-cluster">
+          <button class="touch-btn small-btn drift-btn" data-control="handbrake" aria-label="Handbrake and drift">
+            <span class="btn-icon">↯</span><span>DRIFT</span>
+          </button>
+          <button class="touch-btn small-btn brake-btn" data-control="brake" aria-label="Brake">
+            <span class="btn-icon">■</span><span>BRAKE</span>
+          </button>
+          <button class="touch-btn small-btn nitro-btn" data-control="nitro" aria-label="Nitro">
+            <span class="btn-icon">N<sub>2</sub>O</span><span>NITRO</span>
+          </button>
+          <button class="touch-btn gas-btn" data-control="gas" aria-label="Accelerate">
+            <span class="btn-icon">▲</span><span>GAS</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- PAUSE -->
+      <section id="pause-screen" class="screen overlay-screen hidden">
+        <div class="dialog pause-dialog">
+          <span class="eyebrow">RACE PAUSED</span>
+          <h2>TAKE A BREATH</h2>
+          <p>Verdugo Boulevard is still waiting.</p>
+          <div class="dialog-actions">
+            <button id="resume-btn" class="primary-btn">RESUME</button>
+            <button id="restart-btn" class="ghost-btn">RESTART</button>
+            <button id="quit-btn" class="ghost-btn">GARAGE</button>
+          </div>
+          <div class="dialog-settings">
+            <button id="pause-sound-btn" class="mini-btn">SOUND: ON</button>
+            <button id="pause-quality-btn" class="mini-btn">GRAPHICS: HIGH</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RESULT -->
+      <section id="result-screen" class="screen overlay-screen hidden">
+        <div class="dialog result-dialog">
+          <span id="result-kicker" class="eyebrow">EVENT COMPLETE</span>
+          <h2 id="result-title">1ST PLACE</h2>
+          <p id="result-subtitle">You own Verdugo Boulevard.</p>
+          <div class="result-grid">
+            <div><span>RACE TIME</span><b id="result-time">00:00.00</b></div>
+            <div><span>TOP SPEED</span><b id="result-speed">000 KM/H</b></div>
+            <div><span>PAYOUT</span><b id="result-cash">$0</b></div>
+            <div><span>BEST TIME</span><b id="result-best">00:00.00</b></div>
+          </div>
+          <div class="dialog-actions">
+            <button id="again-btn" class="primary-btn">RUN AGAIN</button>
+            <button id="garage-btn" class="ghost-btn">GARAGE</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ROTATE -->
+      <section id="rotate-screen" class="overlay-screen">
+        <div class="rotate-icon"><span></span></div>
+        <h2>ROTATE YOUR DEVICE</h2>
+        <p>ILLEGAL RACERS is built for 16:9 landscape.</p>
+      </section>
+
+      <!-- LOADING -->
+      <section id="loading" class="loading">
+        <div class="loading-brand"><span>ILLEGAL</span><em>RACERS</em></div>
+        <div class="loading-sub">VERDUGO NIGHTS // STREET DIVISION</div>
+        <div class="loading-track"><i id="loading-fill"></i></div>
+        <div id="loading-status" class="loading-status">WARMING THE TIRES...</div>
+        <div class="loading-legal">A FICTIONAL LOS ANGELES INSPIRED CITY // 2005 STREET RACING</div>
+      </section>
+    </div>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
