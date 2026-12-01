@@ -65,6 +65,7 @@ export class Game {
     this.driftScore = 0;
     this.driftHold = 0;
     this.driftMult = 1;
+    this.activeDistrict = null;
     this.selectedIndex = 0;
     this.showroomCars = {};
     this.playerCar = null;
@@ -431,6 +432,7 @@ export class Game {
     this.resultTimer = 0;
     this.finalPosition = 1;
     this.player = this.makePlayer();
+    this.activeDistrict = this.world.getDistrict(this.player.z);
     this.world.resetPickups();
     this.world.setStartLights(-1);
     this.effects.reset();
@@ -620,6 +622,11 @@ export class Game {
     this.checkCollisions();
     this.updateChaseCamera(dt, false);
     this.updateHud(dt);
+    const district = this.world.getDistrict(this.player.z);
+    if (district !== this.activeDistrict) {
+      this.activeDistrict = district;
+      if (this.raceTime > 1.4) this.showToast('DISTRICT // ' + district.name, '', 1.7);
+    }
     this.effects.update(dt);
     if (this.player.z <= FINISH && this.state === 'racing') this.finishRace();
   }
@@ -1103,6 +1110,11 @@ export class Game {
     const boostLabel = p.nitroActive ? 'BURN' : this.playerDef.engine.turbo ? (p.boost > .45 ? 'BOOST' : 'SPOOL') : 'WHINE';
     if (this.hudCache.boost !== boostLabel) { $('boost-label').textContent = boostLabel; this.hudCache.boost = boostLabel; }
     $('race-time').textContent = formatTime(this.raceTime);
+    const district = this.world?.getDistrict(p.z);
+    if (district && this.hudCache.district !== district.name) {
+      $('district-name').textContent = district.name;
+      this.hudCache.district = district.name;
+    }
     const pos = this.getPosition();
     const posText = ordinal(pos);
     if (this.hudCache.pos !== posText) {
@@ -1185,6 +1197,17 @@ export class Game {
     ctx.fillStyle = 'rgba(255,255,255,.75)';
     ctx.fillRect(roadX - 1, h - 12, 2, 5);
     const mapZ = z => 11 + clamp(-z / RACE_LENGTH, 0, 1) * (h - 23);
+    // District bands beside the route.
+    const activeDistrict = this.world?.getDistrict(this.player?.z ?? 0);
+    for (const d of this.world?.districts || []) {
+      const top = mapZ(clamp(d.from, -RACE_LENGTH, 0));
+      const bottom = mapZ(clamp(d.to, -RACE_LENGTH, 0));
+      if (bottom - top < 1.5) continue;
+      ctx.globalAlpha = d === activeDistrict ? .62 : .2;
+      ctx.fillStyle = d.color;
+      ctx.fillRect(roadX - 12, top, 3, bottom - top);
+    }
+    ctx.globalAlpha = 1;
     // traffic
     for (const t of this.traffic.cars) {
       if (!t) continue;
