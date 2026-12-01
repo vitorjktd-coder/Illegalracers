@@ -633,19 +633,19 @@ export function createWorld(scene, quality = 'high') {
   const env = makeEnvTexture();
   env.mapping = THREE.EquirectangularReflectionMapping;
   scene.environment = env;
-  scene.environmentIntensity = .72;
+  scene.environmentIntensity = .9;
 
   scene.fog = new THREE.FogExp2(0x080c17, 0.00215);
   scene.background = new THREE.Color(0x02040a);
 
-  const hemi = new THREE.HemisphereLight(0x8ea8ff, 0x170b13, .78);
+  const hemi = new THREE.HemisphereLight(0x9bb8ff, 0x21131c, 1.02);
   scene.add(hemi);
-  const moonLight = new THREE.DirectionalLight(0xa9c7ff, 1.05);
+  const moonLight = new THREE.DirectionalLight(0xb7d2ff, 1.32);
   moonLight.position.set(-55, 85, 30);
   scene.add(moonLight);
-  const ambient = new THREE.AmbientLight(0x2a2347, .42);
+  const ambient = new THREE.AmbientLight(0x342f5e, .6);
   scene.add(ambient);
-  const warm = new THREE.DirectionalLight(0xff7b3d, .26);
+  const warm = new THREE.DirectionalLight(0xff824a, .42);
   warm.position.set(40, 20, -80);
   scene.add(warm);
 
@@ -902,7 +902,7 @@ export function createWorld(scene, quality = 'high') {
   const heads = new THREE.InstancedMesh(headGeo, headMat, lampList.length);
   heads.frustumCulled = false;
   const poolGeo = new THREE.PlaneGeometry(9.5, 9.5);
-  const poolMat = new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xffffff, transparent: true, opacity: .19, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const poolMat = new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xffffff, transparent: true, opacity: .29, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const pools = new THREE.InstancedMesh(poolGeo, poolMat, lampList.length);
   pools.frustumCulled = false;
   const glowPositions = new Float32Array(lampList.length * 3);
@@ -929,7 +929,7 @@ export function createWorld(scene, quality = 'high') {
   glowGeo.setAttribute('position', new THREE.BufferAttribute(glowPositions, 3));
   glowGeo.setAttribute('color', new THREE.BufferAttribute(glowColors, 3));
   const lampGlow = new THREE.Points(glowGeo, new THREE.PointsMaterial({
-    size: 2.7, map: glowTexture(), color: 0xffffff, vertexColors: true, transparent: true, opacity: .62,
+    size: 2.9, map: glowTexture(), color: 0xffffff, vertexColors: true, transparent: true, opacity: .74,
     blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true, toneMapped: false
   }));
   lampGlow.frustumCulled = false;
