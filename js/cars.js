@@ -1,4 +1,5 @@
 import * as THREE from '../assets/three.module.min.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   boxAt, colorize, mergeGeoms, makeWheelGeometry, makeBlobShadowTexture,
   glowTexture, makeCanvasTexture, clamp
@@ -41,9 +42,9 @@ export const CARS = [
     subtitle: '13B-REW // ROTARY POWER',
     class: 'ROTARY DRIFTER',
     year: 1999,
-    color: 0xffc928,
-    colorCss: '#ffc928',
-    rim: 0xc4c9cf,
+    color: 0xe8edf3,
+    colorCss: '#e8edf3',
+    rim: 0x3a3f49,
     underglow: 0xffa62b,
     accent: 0xffdf78,
     style: {
@@ -69,8 +70,8 @@ export const CARS = [
     subtitle: '2JZ-GTE // BIG SINGLE TURBO',
     class: 'TOP SPEED KING',
     year: 1997,
-    color: 0xff5a1f,
-    colorCss: '#ff5a1f',
+    color: 0xd42f1f,
+    colorCss: '#d42f1f',
     rim: 0x3a3f49,
     underglow: 0xff6b2a,
     accent: 0xffb37a,
@@ -97,11 +98,11 @@ export const CARS = [
     subtitle: 'F20C // VTEC + SUPERCHARGER',
     class: 'CORNER ASSASSIN',
     year: 2004,
-    color: 0xe8edf3,
-    colorCss: '#e8edf3',
+    color: 0x1a2aa8,
+    colorCss: '#2739d8',
     rim: 0x2b3038,
-    underglow: 0xff2d8a,
-    accent: 0xff8bc0,
+    underglow: 0x2f6dff,
+    accent: 0x8fbaff,
     style: {
       length: 4.12, width: 1.76, bodyTop: .99, roof: 1.31, cabinFront: -.48, cabinRear: 1.32,
       wheelBase: 2.4, wheelRadius: .36, spoiler: 'lip', headlight: 'slim', taillight: 'slimbar', roadster: true
@@ -120,6 +121,154 @@ export const CARS = [
 ];
 
 export const getCar = id => CARS.find(c => c.id === id) || CARS[0];
+
+// Free, mobile-friendly low-poly vehicles from Sketchfab. All four are CC BY 4.0;
+// the full metadata lives beside each GLB in <name>.glb.attribution.json.
+const MODEL_CONFIGS = {
+  r34: {
+    file: 'r34.glb', rotY: -Math.PI / 2, remove: [],
+    wheelGroups: [{ match: /wheelsfront/i, front: true }, { match: /wheelsback/i, front: false }]
+  },
+  supra: {
+    file: 'supra.glb', rotY: Math.PI, remove: [],
+    wheelGroups: [{ match: /front[_ ]weels/i, front: true }, { match: /rear[_ ]weels/i, front: false }]
+  },
+  rx7: {
+    file: 'rx7.glb', rotY: -Math.PI / 2, remove: [/^Floor$/],
+    wheelGroups: []
+  },
+  s2000: {
+    file: 's2000.glb', rotY: Math.PI, remove: [],
+    wheelGroups: [{ match: /^Plane\.?00[13]$/, front: true }, { match: /^Plane\.?00[24]$/, front: false }]
+  }
+};
+
+export const CAR_MODEL_CREDITS = [
+  { id: 'r34', title: 'Low Poly Nissan Skyline R34', author: 'yokatann', url: 'https://sketchfab.com/3d-models/low-poly-nissan-skyline-r34-d8b4d2165c8240c8857258229b1e5c0f' },
+  { id: 'supra', title: 'Low Poly Toyota Supra JZA80 Mark4 1994', author: 'IVA', url: 'https://sketchfab.com/3d-models/low-poly-toyota-supra-jza80-mark4-1994-faa54e0bf4df479a87e33e3434a306f2' },
+  { id: 'rx7', title: 'Mazda RX7 Stylised', author: 'SheldonJ99', url: 'https://sketchfab.com/3d-models/mazda-rx7-stylised-898e9be8c8964f6298188a2901216e80' },
+  { id: 's2000', title: 'Honda S2000 (Low Poly)', author: 'SentientSundae', url: 'https://sketchfab.com/3d-models/honda-s2000-low-poly-29ce79a6e6c04b0bbfe135ca5877b9bf' }
+];
+
+const modelCache = new Map();
+let modelLoad = null;
+
+function stripNodes(root, patterns) {
+  if (!patterns?.length) return;
+  const doomed = [];
+  root.traverse(node => {
+    if (node.name && patterns.some(re => re.test(node.name))) doomed.push(node);
+  });
+  for (const node of doomed) node.parent?.remove(node);
+}
+
+function prepareModel(gltf, def, cfg) {
+  const root = gltf.scene;
+  stripNodes(root, cfg.remove);
+  root.updateMatrixWorld(true);
+
+  const wheelGroups = [];
+  if (cfg.wheelGroups.length) {
+    root.traverse(node => {
+      for (const spec of cfg.wheelGroups) {
+        if (spec.match.test(node.name || '')) wheelGroups.push({ node, front: spec.front });
+      }
+    });
+  }
+
+  // Point the car down -Z (the game's forward direction), scale it to the
+  // authored car length, then sit it on the road plane.
+  const wrapper = new THREE.Group();
+  wrapper.rotation.y = cfg.rotY;
+  wrapper.add(root);
+  wrapper.updateMatrixWorld(true);
+
+  const box = new THREE.Box3().setFromObject(wrapper);
+  const size = box.getSize(new THREE.Vector3());
+  const scale = def.style.length / Math.max(size.z, 0.001);
+  wrapper.scale.setScalar(scale);
+  wrapper.updateMatrixWorld(true);
+
+  box.setFromObject(wrapper);
+  const center = box.getCenter(new THREE.Vector3());
+  wrapper.position.set(-center.x, -box.min.y, -center.z);
+  wrapper.updateMatrixWorld(true);
+
+  const template = new THREE.Group();
+  template.add(wrapper);
+  template.updateMatrixWorld(true);
+
+  // Re-parent each wheel group into a pivot at its axle centre. This keeps the
+  // authored wheel/rim geometry but lets us spin and steer it in car space.
+  const wheels = [];
+  for (const { node, front } of wheelGroups) {
+    // Some exports bake the wheel offset into the geometry, so use the group's
+    // bounding-box centre rather than its node origin as the axle pivot.
+    const groupBox = new THREE.Box3().setFromObject(node);
+    const groupSize = groupBox.getSize(new THREE.Vector3());
+    const worldPos = groupBox.getCenter(new THREE.Vector3());
+    const localPos = template.worldToLocal(worldPos.clone());
+    const steer = new THREE.Group();
+    steer.name = 'CAR_WHEEL_STEER';
+    steer.position.copy(localPos);
+    steer.userData.front = front;
+    // Some models merge both wheels of an axle into one mesh. Spinning that
+    // group still works, but steering it would rotate the whole axle.
+    steer.userData.mergedAxle = groupSize.x > .6;
+    template.add(steer);
+    const spin = new THREE.Group();
+    spin.name = 'CAR_WHEEL_SPIN';
+    steer.add(spin);
+    spin.attach(node);
+    wheels.push({ steer, spin, front });
+  }
+  template.updateMatrixWorld(true);
+
+  const finalBox = new THREE.Box3().setFromObject(template);
+  const finalSize = finalBox.getSize(new THREE.Vector3());
+  const L = finalSize.z;
+  const W = finalSize.x;
+
+  template.traverse(node => {
+    if (!node.isMesh) return;
+    node.castShadow = false;
+    node.receiveShadow = false;
+    const mats = Array.isArray(node.material) ? node.material : [node.material];
+    for (const mat of mats) {
+      if (!mat) continue;
+      mat.envMapIntensity = Math.max(mat.envMapIntensity ?? 1, .9);
+      if (mat.transparent) {
+        mat.depthWrite = false;
+        mat.alphaTest = Math.max(mat.alphaTest || 0, .02);
+      }
+    }
+  });
+
+  return { template, wheels, length: L, width: W };
+}
+
+export function preloadCarModels(onProgress) {
+  if (modelLoad) return modelLoad;
+  const loader = new GLTFLoader();
+  let done = 0;
+  modelLoad = Promise.all(CARS.map(async def => {
+    const cfg = MODEL_CONFIGS[def.id];
+    if (!cfg) return;
+    try {
+      const url = new URL(`../assets/models/${cfg.file}`, import.meta.url).href;
+      const gltf = await loader.loadAsync(url);
+      modelCache.set(def.id, prepareModel(gltf, def, cfg));
+    } catch (error) {
+      console.warn(`Car model ${def.id} failed to load; using procedural fallback.`, error);
+    } finally {
+      done++;
+      onProgress?.(done, CARS.length);
+    }
+  })).catch(error => {
+    console.warn('Car model preload failed; using procedural fallback.', error);
+  });
+  return modelLoad;
+}
 
 const matCache = new Map();
 function paintMat(color) {
@@ -266,7 +415,66 @@ function addGlowSprite(parent, x, y, z, color, scale, opacity = .9) {
   return sprite;
 }
 
+function createModelCar(def, opts, entry) {
+  const group = new THREE.Group();
+  const visual = new THREE.Group();
+  group.add(visual);
+  const L = entry.length, W = entry.width;
+
+  const model = entry.template.clone(true);
+  visual.add(model);
+
+  const wheels = [];
+  model.traverse(node => {
+    if (node.name !== 'CAR_WHEEL_SPIN') return;
+    const steer = node.parent;
+    wheels.push({
+      spin: node, steer, front: !!steer?.userData.front,
+      merged: !!steer?.userData.mergedAxle
+    });
+  });
+
+  const underMat = new THREE.MeshBasicMaterial({
+    map: glowTexture(), color: def.underglow, transparent: true, opacity: opts.underglow === false ? 0 : .28,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+  });
+  const under = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.75, L * 1.08), underMat);
+  under.rotation.x = -Math.PI / 2;
+  under.position.y = .045;
+  visual.add(under);
+
+  const shadowMat = new THREE.MeshBasicMaterial({
+    map: makeBlobShadowTexture(), transparent: true, opacity: .62, depthWrite: false
+  });
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.28, L * 1.04), shadowMat);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = .012;
+  visual.add(shadow);
+
+  const noseY = .64;
+  const headGlowL = addGlowSprite(visual, -W * .31, noseY, -L / 2 - .07, 0xffe3ad, 1.25, .72);
+  const headGlowR = addGlowSprite(visual, W * .31, noseY, -L / 2 - .07, 0xffe3ad, 1.25, .72);
+  const tailGlow = addGlowSprite(visual, 0, .72, L / 2 + .08, 0xff1d3f, .9, .28);
+
+  group.userData = {
+    def, visual, wheels, headlights: null, taillights: null, tailMat: null, headMat: null,
+    under, shadow, headGlowL, headGlowR, tailGlow, paint: null, brakeOn: false,
+    length: L, width: W, modelCar: true
+  };
+  group.position.set(0, 0, 0);
+  return group;
+}
+
 export function createCar(def, opts = {}) {
+  const entry = modelCache.get(def.id);
+  if (entry) {
+    try {
+      return createModelCar(def, opts, entry);
+    } catch (error) {
+      console.warn(`Model car ${def.id} failed; using procedural fallback.`, error);
+    }
+  }
+
   const group = new THREE.Group();
   const visual = new THREE.Group();
   group.add(visual);
@@ -500,8 +708,13 @@ export function updateCarVisual(car, dt, state = {}) {
   const speed = Math.abs(state.speed || 0);
   const wheelSpin = (state.wheelSpin || 0);
   for (const w of u.wheels) {
-    w.wheel.rotation.x = wheelSpin;
-    if (w.front) w.pivot.rotation.y = state.steer * .34;
+    if (w.wheel) {
+      w.wheel.rotation.x = wheelSpin;
+      if (w.front) w.pivot.rotation.y = state.steer * .34;
+    } else if (w.spin) {
+      w.spin.rotation.x = wheelSpin;
+      if (w.front && !w.merged) w.steer.rotation.y = state.steer * .3;
+    }
   }
   const v = u.visual;
   if (v) {

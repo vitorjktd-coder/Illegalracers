@@ -1,6 +1,6 @@
 import * as THREE from '../assets/three.module.min.js';
 import {
-  CARS, getCar, createCar, createPoliceCar, updateCarVisual
+  CARS, getCar, createCar, createPoliceCar, updateCarVisual, preloadCarModels
 } from './cars.js';
 import { createWorld, TRACK } from './world.js';
 import { TrafficSystem } from './traffic.js';
@@ -120,7 +120,11 @@ export class Game {
     this.traffic.setVisible(false);
     this.effects = new Effects(this.scene);
     await this.delay(30);
-    this.setLoading(66, 'TUNING FOUR MACHINES');
+    this.setLoading(58, 'LOADING STREET MACHINES');
+    await preloadCarModels((done, total) => {
+      this.setLoading(58 + Math.round((done / total) * 10), `STREET MACHINE ${done} / ${total}`);
+    });
+    this.setLoading(68, 'TUNING FOUR MACHINES');
     this.buildCarCards();
     this.bindUI();
     this.createShowroom();
@@ -280,6 +284,8 @@ export class Game {
     $('start-race').addEventListener('click', () => this.startRace());
     $('sound-btn').addEventListener('click', () => this.toggleSound());
     $('quality-btn').addEventListener('click', () => this.toggleQuality());
+    $('credits-btn').addEventListener('click', () => $('credits-screen').classList.remove('hidden'));
+    $('credits-close').addEventListener('click', () => $('credits-screen').classList.add('hidden'));
     $('pause-btn').addEventListener('click', () => this.togglePause());
     $('resume-btn').addEventListener('click', () => this.togglePause());
     $('restart-btn').addEventListener('click', () => { this.hidePause(); this.startRace(); });
@@ -403,6 +409,7 @@ export class Game {
     this.audio.setMusicMode('race');
     this.audio.playRadio();
     this.hidePause();
+    $('credits-screen').classList.add('hidden');
     $('result-screen').classList.add('hidden');
     $('menu').classList.add('hidden');
     $('hud').classList.remove('hidden');
@@ -537,6 +544,7 @@ export class Game {
     $('countdown').classList.add('hidden');
     $('result-screen').classList.add('hidden');
     $('pause-screen').classList.add('hidden');
+    $('credits-screen').classList.add('hidden');
     $('menu').classList.remove('hidden');
     this.showroomCar = this.showroomCars[this.playerDef.id];
     if (!this.showroomCar) this.showroomCar = this.createShowroomCar(this.playerDef);

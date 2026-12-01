@@ -8,6 +8,14 @@
   <title>ILLEGAL RACERS // Verdugo Nights</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2305070c'/%3E%3Cpath d='M10 44 22 18h10l-5 13h14l5-13h10L44 46H24l6-15H20l-6 13z' fill='%23ff5a1f'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./assets/three.module.min.js",
+        "three/addons/": "./assets/addons/"
+      }
+    }
+  </script>
 </head>
 <body>
   <div id="app">
@@ -41,6 +49,7 @@
               <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zm-2.5-8v2.1a6.5 6.5 0 0 1 0 11.8V20a8.5 8.5 0 0 0 0-16z"/></svg>
             </button>
             <button id="quality-btn" class="icon-btn text-icon" aria-label="Toggle quality" title="Graphics quality">HQ</button>
+            <button id="credits-btn" class="icon-btn text-icon" aria-label="Model credits" title="Model credits">CR</button>
           </div>
         </div>
 
@@ -172,6 +181,36 @@
           <div class="dialog-settings">
             <button id="pause-sound-btn" class="mini-btn">SOUND: ON</button>
             <button id="pause-quality-btn" class="mini-btn">GRAPHICS: HIGH</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- CREDITS -->
+      <section id="credits-screen" class="screen overlay-screen hidden">
+        <div class="dialog credits-dialog">
+          <span class="eyebrow">ASSET CREDITS</span>
+          <h2>STREET MACHINES</h2>
+          <p>Low-poly vehicles licensed under Creative Commons Attribution 4.0.</p>
+          <ul class="credits-list">
+            <li>
+              <b>Nissan Skyline R34</b>
+              <span>“Low Poly Nissan Skyline R34” by <a href="https://sketchfab.com/yokatann" target="_blank" rel="noopener noreferrer">yokatann</a> · <a href="https://sketchfab.com/3d-models/low-poly-nissan-skyline-r34-d8b4d2165c8240c8857258229b1e5c0f" target="_blank" rel="noopener noreferrer">source</a> · CC BY 4.0</span>
+            </li>
+            <li>
+              <b>Toyota Supra MK4</b>
+              <span>“Low Poly Toyota Supra JZA80 Mark4 1994” by <a href="https://sketchfab.com/dxmhl" target="_blank" rel="noopener noreferrer">IVA</a> · <a href="https://sketchfab.com/3d-models/low-poly-toyota-supra-jza80-mark4-1994-faa54e0bf4df479a87e33e3434a306f2" target="_blank" rel="noopener noreferrer">source</a> · CC BY 4.0</span>
+            </li>
+            <li>
+              <b>Mazda RX-7 FD3S</b>
+              <span>“Mazda RX7 Stylised” by <a href="https://sketchfab.com/sheldonj99" target="_blank" rel="noopener noreferrer">SheldonJ99</a> · <a href="https://sketchfab.com/3d-models/mazda-rx7-stylised-898e9be8c8964f6298188a2901216e80" target="_blank" rel="noopener noreferrer">source</a> · CC BY 4.0</span>
+            </li>
+            <li>
+              <b>Honda S2000</b>
+              <span>“Honda S2000” by <a href="https://sketchfab.com/SentientSundae" target="_blank" rel="noopener noreferrer">SentientSundae</a> · <a href="https://sketchfab.com/3d-models/honda-s2000-low-poly-29ce79a6e6c04b0bbfe135ca5877b9bf" target="_blank" rel="noopener noreferrer">source</a> · CC BY 4.0</span>
+            </li>
+          </ul>
+          <div class="dialog-actions">
+            <button id="credits-close" class="primary-btn">BACK TO GARAGE</button>
           </div>
         </div>
       </section>

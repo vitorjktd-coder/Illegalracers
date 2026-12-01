@@ -254,6 +254,15 @@ body.touch .touch-controls{display:block}
 .dialog-settings{display:flex;gap:.6cqw;margin-top:.9cqw;border-top:1px solid rgba(150,198,255,.14);padding-top:.8cqw}
 .mini-btn{font-family:var(--font-cond);font-size:.68cqw;font-weight:700;letter-spacing:.1em;color:var(--muted);border:1px solid rgba(150,198,255,.18);padding:.32cqw .65cqw}
 .mini-btn:hover{color:var(--cyan);border-color:rgba(80,228,255,.4)}
+.credits-dialog{width:43cqw;clip-path:none}
+.credits-dialog h2{font-size:3.4cqw}
+.credits-dialog p{margin-bottom:.8cqw}
+.credits-list{list-style:none;margin:0;padding:.2cqw 0 .6cqw;display:grid;gap:.5cqw}
+.credits-list li{display:flex;flex-direction:column;gap:.08cqw;padding:.38cqw .6cqw;border-left:1px solid rgba(80,228,255,.35);background:linear-gradient(90deg,rgba(80,228,255,.06),transparent 72%)}
+.credits-list b{font-family:var(--font-cond);font-size:.78cqw;letter-spacing:.12em;color:var(--white);text-transform:uppercase}
+.credits-list span{font-family:var(--font-ui);font-size:.68cqw;letter-spacing:.03em;color:var(--muted)}
+.credits-list a{color:var(--cyan);text-decoration:none;border-bottom:1px solid rgba(80,228,255,.3)}
+.credits-list a:hover{color:#fff;border-color:var(--cyan)}
 .result-dialog{width:41cqw;text-align:center;clip-path:none}
 .result-dialog::before{left:50%;transform:translateX(-50%);width:12cqw}
 .result-dialog h2{font-size:5.2cqw;color:var(--cyan);text-shadow:0 0 2.4cqw rgba(80,228,255,.25)}
