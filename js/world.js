@@ -196,11 +196,11 @@ export class World {
   buildLights() {
     const night = this.timeKey === 'night';
     const dawn = this.timeKey === 'dawn';
-    this.hemi = new THREE.HemisphereLight(night ? 0x334b66 : dawn ? 0xb9b4b0 : 0xaec9d6, night ? 0x1a2116 : dawn ? 0x5b584e : 0x5c6148, night ? .42 : dawn ? .8 : 1.05);
+    this.hemi = new THREE.HemisphereLight(night ? 0x334b66 : dawn ? 0xb9b4b0 : 0xaec9d6, night ? 0x1a2116 : dawn ? 0x5b584e : 0x5c6148, night ? .4 : dawn ? .68 : .8);
     this.root.add(this.hemi);
-    this.ambient = new THREE.AmbientLight(night ? 0x223148 : 0xffffff, night ? .24 : .16);
+    this.ambient = new THREE.AmbientLight(night ? 0x223148 : 0xffffff, night ? .22 : .1);
     this.root.add(this.ambient);
-    const sun = new THREE.DirectionalLight(night ? 0xa7c0dc : dawn ? 0xffce9d : 0xfff0cf, night ? .55 : dawn ? 1.8 : 2.55);
+    const sun = new THREE.DirectionalLight(night ? 0xa7c0dc : dawn ? 0xffce9d : 0xfff0cf, night ? .55 : dawn ? 1.9 : 3.0);
     sun.position.set(this.sunDir.x * 110, this.sunDir.y * 110, this.sunDir.z * 110);
     sun.castShadow = true;
     sun.shadow.mapSize.set(this.quality === 'low' ? 1024 : 2048, this.quality === 'low' ? 1024 : 2048);
@@ -225,7 +225,7 @@ export class World {
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
-    const cGrass = new THREE.Color(0x70805a), cDry = new THREE.Color(0x968b64), cRock = new THREE.Color(0x827d70), cDark = new THREE.Color(0x53623f);
+    const cGrass = new THREE.Color(0x69754f), cDry = new THREE.Color(0x8c8260), cRock = new THREE.Color(0x7b766a), cDark = new THREE.Color(0x4b5a39);
     const c = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i);
@@ -898,11 +898,11 @@ export class World {
         s.set(t.scale * (applyColor === 'leaf' ? 1.1 : 1), t.scale, t.scale * (applyColor === 'leaf' ? 1.1 : 1));
         m.compose(p, q, s); mesh.setMatrixAt(i, m);
         if (applyColor === 'leaf' && mesh.setColorAt) {
-          const c = new THREE.Color().setHSL(.25 + rng() * .07, .26 + rng() * .16, .26 + rng() * .12);
+          const c = new THREE.Color().setHSL(.25 + rng() * .06, .17 + rng() * .11, .21 + rng() * .1);
           mesh.setColorAt(i, c);
         }
         if (applyColor === 'pine' && mesh.setColorAt) {
-          const c = new THREE.Color().setHSL(.28 + rng() * .05, .26 + rng() * .14, .2 + rng() * .12);
+          const c = new THREE.Color().setHSL(.28 + rng() * .05, .18 + rng() * .12, .17 + rng() * .1);
           mesh.setColorAt(i, c);
         }
       });
@@ -1211,7 +1211,7 @@ export class World {
       if (this.lightningPulse > 0) {
         this.lightningPulse -= dt;
         if (this.sun) this.sun.intensity = (this.timeKey === 'night' ? .55 : 2.0) + (this.lightningPulse > 0 ? 3.5 * (this.lightningPulse / .22) : 0);
-      } else if (this.sun) this.sun.intensity = this.timeKey === 'night' ? .55 : this.timeKey === 'dawn' ? 1.8 : 2.55;
+      } else if (this.sun) this.sun.intensity = this.timeKey === 'night' ? .55 : this.timeKey === 'dawn' ? 1.9 : 3.0;
     }
     if (this.timeKey === 'night') {
       for (const wm of this.windowMats) wm.emissiveIntensity = .55 + Math.sin(time * 1.7 + wm.id) * .06;
