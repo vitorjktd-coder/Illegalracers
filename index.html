@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0a0c0b" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>LONGSHOT PROTOCOL — Tactical Sniper Ops</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 fill=%27%230a0d0b%27/%3E%3Cpath d=%27M8 24V8h6l4 8 4-8h6v16h-4V14l-4 8h-4l-4-8v10z%27 fill=%27%23f0a62c%27/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="./styles.css" />
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="app">
+  <canvas id="game" aria-label="Sniper game viewport"></canvas>
+  <div id="grade"></div>
+  <div id="grain"></div>
+  <div id="damage"></div>
+
+  <!-- ══════════════ IN-GAME HUD ══════════════ -->
+  <section id="hud" class="hidden">
+    <div id="hud-top-left">
+      <div class="hud-mission">
+        <span class="eyebrow">OPERATION</span>
+        <strong id="hud-mission-name">ASHES OF KALINOV</strong>
+      </div>
+      <div id="objective-list"></div>
+      <div id="mission-timer">00:00</div>
+    </div>
+
+    <div id="hud-compass-wrap">
+      <div id="compass">
+        <div id="compass-strip"></div>
+        <div id="compass-notch"></div>
+        <div id="compass-bearing">000°</div>
+      </div>
+      <div id="objective-direction"><span id="objective-arrow">▲</span><span id="objective-distance">0 m</span></div>
+    </div>
+
+    <div id="hud-top-right">
+      <div class="env-chip"><span id="weather-icon">☀</span><span id="weather-label">CLEAR</span><span id="time-label">14:30</span></div>
+      <div class="wind-chip">
+        <span class="eyebrow">WIND</span>
+        <span id="wind-arrow">➜</span>
+        <span id="wind-value">2.1 m/s</span>
+      </div>
+      <div id="fps-chip">60 FPS</div>
+    </div>
+
+    <div id="detection">
+      <div class="eye"><div id="detection-fill"></div><span>◉</span></div>
+      <div id="detection-label">UNDETECTED</div>
+    </div>
+
+    <div id="crosshair">
+      <div class="ch ch-t"></div><div class="ch ch-b"></div><div class="ch ch-l"></div><div class="ch ch-r"></div>
+      <div class="ch-dot"></div>
+      <div id="hitmarker">✕</div>
+    </div>
+
+    <div id="compass-marker-layer"></div>
+
+    <div id="hud-bottom-left">
+      <div class="vital-row"><span class="vital-ico">♥</span><div class="bar health"><i id="health-fill"></i></div><span id="health-num">100</span></div>
+      <div class="vital-row"><span class="vital-ico">◌</span><div class="bar breath"><i id="breath-fill"></i></div><span id="stance-label">STAND</span></div>
+    </div>
+
+    <div id="hud-bottom-right">
+      <div class="weapon-line"><span id="weapon-type">BOLT-ACTION</span><span id="scope-label">4.0×</span></div>
+      <div class="ammo-line"><strong id="ammo-mag">05</strong><span>/</span><span id="ammo-reserve">25</span></div>
+      <div class="weapon-name" id="hud-weapon-name">M24 CARBINE</div>
+      <div class="zero-line"><span>ZERO</span><strong id="zero-range">300</strong><span>m</span><span class="dot">•</span><span id="fire-mode">BOLT</span></div>
+    </div>
+
+    <div id="interact-prompt" class="hidden"><span class="key">E</span><span id="interact-text">INTERACT</span></div>
+    <div id="killfeed"></div>
+    <div id="hit-info"></div>
+    <button id="btn-pause" title="Pause">☰</button>
+    <div id="sprint-hint">DRAG TO LOOK • WASD MOVE</div>
+  </section>
+
+  <!-- ══════════════ SCOPE ══════════════ -->
+  <section id="scope" class="hidden">
+    <div class="scope-vignette"></div>
+    <div class="scope-glass">
+      <svg id="reticle" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <radialGradient id="lens" cx="50%" cy="46%" r="55%">
+            <stop offset="55%" stop-color="#6e8f78" stop-opacity="0.02"/>
+            <stop offset="88%" stop-color="#08110c" stop-opacity="0.30"/>
+            <stop offset="100%" stop-color="#000" stop-opacity="0.85"/>
+          </radialGradient>
+        </defs>
+        <circle cx="500" cy="500" r="496" fill="url(#lens)" />
+        <g stroke="#0b0e0c" stroke-width="2.4" opacity="0.96" fill="none">
+          <path d="M500 28 V430 M500 570 V972 M28 500 H430 M570 500 H972" />
+          <path d="M500 440 V560 M440 500 H560" stroke-width="1.4" opacity="0.8"/>
+          <path d="M252 500 H410 M590 500 H748" stroke-width="7"/>
+          <path d="M500 252 V410 M500 590 V748" stroke-width="7"/>
+          <path d="M500 500 m-8 0 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0" fill="#0b0e0c" stroke="none"/>
+        </g>
+        <g fill="#0b0e0c">
+          <!-- mil dots -->
+          <circle cx="500" cy="620" r="4"/><circle cx="500" cy="680" r="4"/><circle cx="500" cy="740" r="4"/><circle cx="500" cy="800" r="4"/>
+          <circle cx="620" cy="500" r="4"/><circle cx="680" cy="500" r="4"/><circle cx="740" cy="500" r="4"/><circle cx="800" cy="500" r="4"/>
+          <circle cx="560" cy="560" r="3"/><circle cx="600" cy="600" r="3"/><circle cx="640" cy="640" r="3"/>
+          <circle cx="440" cy="560" r="3"/><circle cx="400" cy="600" r="3"/><circle cx="360" cy="640" r="3"/>
+        </g>
+        <g fill="#d7472f" opacity="0.95">
+          <circle cx="500" cy="500" r="3.4"/>
+          <path d="M500 470 l5 9 h-10 z" opacity="0.8"/>
+        </g>
+        <g class="reticle-txt" fill="#0b0e0c" font-size="20" font-family="monospace" opacity="0.85">
+          <text x="500" y="660" text-anchor="middle">2</text>
+          <text x="500" y="720" text-anchor="middle">4</text>
+          <text x="500" y="780" text-anchor="middle">6</text>
+          <text x="700" y="508" text-anchor="middle">4</text>
+          <text x="760" y="508" text-anchor="middle">8</text>
+        </g>
+      </svg>
+      <div id="scope-sway">
+        <div class="scope-tick tl"></div><div class="scope-tick tr"></div><div class="scope-tick bl"></div><div class="scope-tick br"></div>
+      </div>
+    </div>
+    <div id="scope-left-info">
+      <div class="scope-readout"><span>MAG</span><strong id="scope-mag">4.0×</strong></div>
+      <div class="scope-readout"><span>RANGE</span><strong id="scope-range">--- m</strong></div>
+      <div class="scope-readout"><span>WIND</span><strong id="scope-wind">--</strong></div>
+      <div class="scope-readout"><span>ZERO</span><strong id="scope-zero">300 m</strong></div>
+    </div>
+    <div id="scope-right-info">
+      <div id="scope-breath-label">BREATH</div>
+      <div class="scope-breath"><i id="scope-breath-fill"></i></div>
+      <div class="scope-hint">HOLD FIRE TO STEADY</div>
+    </div>
+    <div id="scope-vignette-message">HOLD BREATH — [SPACE] / BREATH BUTTON</div>
+  </section>
+
+  <!-- ══════════════ MOBILE CONTROLS ══════════════ -->
+  <div id="touch-controls" class="hidden">
+    <div id="look-zone"></div>
+    <div id="stick-zone">
+      <div id="stick-base"><div id="stick-ring"></div><div id="stick-knob"></div></div>
+    </div>
+    <div id="action-buttons">
+      <button class="tbtn small" data-action="crouch" title="Crouch"><span>▼</span><small>CROUCH</small></button>
+      <button class="tbtn small" data-action="reload" title="Reload"><span>⟳</span><small>RELOAD</small></button>
+      <button class="tbtn small" data-action="interact" title="Interact"><span>E</span><small>USE</small></button>
+      <button class="tbtn scope-btn" data-action="scope" title="Scope"><span>◎</span><small>SCOPE</small></button>
+      <button class="tbtn aim-btn" data-action="aim" title="Aim"><span>⌖</span><small>AIM</small></button>
+      <button id="btn-fire" title="Fire"><span>FIRE</span><i></i></button>
+      <button class="tbtn tiny breath-btn" data-action="breath" title="Hold breath">◌</button>
+      <button class="tbtn tiny zero-btn" data-action="zero" title="Zero range">Z</button>
+    </div>
+  </div>
+
+  <!-- ══════════════ KILL CAM ══════════════ -->
+  <div id="killcam" class="hidden">
+    <div class="bar bar-top"></div>
+    <div class="bar bar-bottom"></div>
+    <div id="killcam-tag"><span class="kc-live">●</span> PRECISION SHOT <span id="killcam-distance">0 m</span></div>
+    <div id="killcam-callout"></div>
+    <div id="killcam-flash"></div>
+  </div>
+
+  <!-- ══════════════ LOADING ══════════════ -->
+  <div id="loading" class="screen">
+    <div class="load-inner">
+      <div class="load-mark">LP</div>
+      <div class="load-title">LONGSHOT PROTOCOL</div>
+      <div class="load-sub">TACTICAL PRECISION SYSTEM</div>
+      <div class="load-bar"><i id="load-fill"></i></div>
+      <div id="load-status">INITIALIZING BALLISTICS…</div>
+    </div>
+  </div>
+
+  <!-- ══════════════ MAIN MENU ══════════════ -->
+  <div id="screen-menu" class="screen hidden">
+    <div class="menu-scrim"></div>
+    <header class="menu-header">
+      <div class="brand">
+        <div class="brand-mark">LP<span>/</span>01</div>
+        <div class="brand-text">FIELD OPERATIONS DIVISION</div>
+      </div>
+      <div class="profile-chip">
+        <div class="lvl" id="menu-level">LV 1</div>
+        <div class="profile-meta">
+          <div class="xp"><i id="menu-xp-fill"></i></div>
+          <div class="profile-row"><span id="menu-xp-text">0 / 1000 XP</span><span class="credits">⌬ <b id="menu-credits">600</b></span></div>
+        </div>
+      </div>
+    </header>
+
+    <div class="menu-main">
+      <div class="title-block">
+        <div class="kicker"><span></span> COMPILED FIELD MANUAL // 2026 <span></span></div>
+        <h1>LONG<span>SHOT</span><br><em>PROTOCOL</em></h1>
+        <p class="tagline">One breath. One round. No second chances.</p>
+      </div>
+
+      <nav class="menu-nav">
+        <button class="menu-btn primary" id="nav-deploy"><span class="idx">01</span><b>DEPLOY</b><small>SELECT OPERATION</small></button>
+        <button class="menu-btn" id="nav-armory"><span class="idx">02</span><b>ARMORY</b><small>WEAPONS &amp; OPTICS</small></button>
+        <button class="menu-btn" id="nav-settings"><span class="idx">03</span><b>SETTINGS</b><small>SYSTEM &amp; CONTROLS</small></button>
+        <button class="menu-btn" id="nav-intel"><span class="idx">04</span><b>FIELD MANUAL</b><small>HOW TO OPERATE</small></button>
+      </nav>
+
+      <aside class="menu-side">
+        <div class="side-label">ACTIVE LOADOUT</div>
+        <div id="menu-loadout" class="loadout-card">
+          <div class="loadout-weapon" id="loadout-weapon">M24 CARBINE</div>
+          <div class="loadout-sub" id="loadout-scope">4.0× OPTIC · WOODLAND</div>
+          <div class="loadout-silhouette">
+            <svg viewBox="0 0 260 70" aria-hidden="true">
+              <path d="M12 44h36l14-9h43l8 5h31v6h-28l-7 13h-20l4-13H92l-8 13H62l3-13H48l-8 4H12z" fill="currentColor"/>
+              <path d="M106 29h14v9h-14zM138 29h8v7h-8zM188 35h60v4h-60zM74 50h9v5h-9z" fill="currentColor" opacity=".7"/>
+              <circle cx="162" cy="37" r="10" fill="none" stroke="currentColor" stroke-width="3"/>
+              <circle cx="162" cy="37" r="4" fill="currentColor"/>
+            </svg>
+          </div>
+          <div class="loadout-stats"><span>DMG <b id="lo-dmg">82</b></span><span>VEL <b id="lo-vel">790</b></span><span>MAG <b id="lo-mag">5</b></span></div>
+        </div>
+        <div class="side-report">
+          <div class="side-label">FIELD STATISTICS</div>
+          <div class="report-row"><span>Operations cleared</span><b id="stat-missions">0</b></div>
+          <div class="report-row"><span>Confirmed kills</span><b id="stat-kills">0</b></div>
+          <div class="report-row"><span>Longest shot</span><b id="stat-longest">0 m</b></div>
+          <div class="report-row"><span>Headshot ratio</span><b id="stat-hs">0%</b></div>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="menu-footer">
+      <span><i class="status-dot"></i> NETWORK: OFFLINE FIELD MODE</span>
+      <span>v1.0.0 — WEBGL BUILD</span>
+      <span>TAP / CLICK TO OPERATE</span>
+    </footer>
+  </div>
+
+  <!-- ══════════════ MISSION SELECT ══════════════ -->
+  <div id="panel-missions" class="screen panel hidden">
+    <div class="panel-head">
+      <button class="back-btn" data-close="missions">← BACK</button>
+      <div>
+        <div class="eyebrow">CAMPAIGN</div>
+        <h2>SELECT OPERATION</h2>
+      </div>
+      <div class="panel-credits">⌬ <b class="credits-value">600</b></div>
+    </div>
+    <div id="mission-cards" class="mission-cards"></div>
+    <div class="panel-foot">Operations unlock sequentially. Star ratings are awarded for stealth, accuracy and speed.</div>
+  </div>
+
+  <!-- ══════════════ ARMORY ══════════════ -->
+  <div id="panel-armory" class="screen panel hidden">
+    <div class="panel-head">
+      <button class="back-btn" data-close="armory">← BACK</button>
+      <div><div class="eyebrow">LOADOUT</div><h2>ARMORY</h2></div>
+      <div class="panel-credits">⌬ <b class="credits-value">600</b></div>
+    </div>
+    <div class="armory-layout">
+      <div class="armory-main">
+        <h3>SNIPER RIFLES</h3>
+        <div id="weapon-list" class="weapon-list"></div>
+        <h3>OPTICS</h3>
+        <div id="scope-list" class="scope-list"></div>
+        <h3>FINISH</h3>
+        <div id="skin-list" class="skin-list"></div>
+      </div>
+      <aside class="armory-preview">
+        <div class="preview-title" id="armory-preview-name">M24 CARBINE</div>
+        <div class="preview-canvas"><svg viewBox="0 0 360 100"><path d="M16 62h46l18-12h58l10 7h54v8h-44l-9 18h-24l5-18H122l-10 18H84l4-18H66l-10 6H16zM138 41h20v12h-20zM182 41h11v10h-11zM250 50h86v6h-86zM100 70h12v7h-12z" fill="currentColor"/><circle cx="216" cy="53" r="14" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="216" cy="53" r="5" fill="currentColor"/></svg></div>
+        <div class="stat-bars" id="armory-stats"></div>
+        <p id="armory-desc">The workhorse of the division. Balanced, dependable, and brutally accurate.</p>
+        <div class="preview-loadout" id="armory-loadout">M24 · 4.0× · WOODLAND</div>
+        <button id="armory-equip" class="cta small-cta">EQUIPPED</button>
+      </aside>
+    </div>
+    <div class="panel-foot">Purchases are permanent and persist between operations.</div>
+  </div>
+
+  <!-- ══════════════ SETTINGS ══════════════ -->
+  <div id="panel-settings" class="screen panel hidden">
+    <div class="panel-head">
+      <button class="back-btn" data-close="settings">← BACK</button>
+      <div><div class="eyebrow">SYSTEM</div><h2>SETTINGS</h2></div>
+    </div>
+    <div class="settings-layout">
+      <div class="settings-col">
+        <h3>CONTROLS</h3>
+        <label class="setting-row"><span>Look sensitivity</span><input id="set-sens" type="range" min="0.35" max="2.4" step="0.05"><output id="out-sens">1.00</output></label>
+        <label class="setting-row"><span>Scope sensitivity</span><input id="set-scope-sens" type="range" min="0.2" max="2" step="0.05"><output id="out-scope-sens">0.55</output></label>
+        <label class="setting-row switch-row"><span>Invert vertical look</span><input id="set-invert" type="checkbox"><i class="switch"></i></label>
+        <label class="setting-row switch-row"><span>Toggle aim (mobile)</span><input id="set-toggle-aim" type="checkbox"><i class="switch"></i></label>
+        <h3>AUDIO</h3>
+        <label class="setting-row"><span>Master volume</span><input id="set-volume" type="range" min="0" max="1" step="0.05"><output id="out-volume">70</output></label>
+        <label class="setting-row switch-row"><span>Cinematic bullet camera</span><input id="set-killcam" type="checkbox"><i class="switch"></i></label>
+      </div>
+      <div class="settings-col">
+        <h3>GRAPHICS</h3>
+        <div class="quality-grid" id="quality-grid">
+          <button data-quality="low"><b>LOW</b><span>Best battery</span></button>
+          <button data-quality="medium"><b>BALANCED</b><span>Recommended</span></button>
+          <button data-quality="high"><b>HIGH</b><span>Sharper visuals</span></button>
+        </div>
+        <label class="setting-row"><span>Render scale</span><input id="set-scale" type="range" min="0.6" max="1.3" step="0.05"><output id="out-scale">1.00</output></label>
+        <label class="setting-row switch-row"><span>Shadows</span><input id="set-shadows" type="checkbox"><i class="switch"></i></label>
+        <label class="setting-row switch-row"><span>Motion blur / film grain</span><input id="set-grain" type="checkbox"><i class="switch"></i></label>
+        <div class="settings-note">Mid-range devices: use HIGH with render scale 0.8–1.0 for 60 FPS, or BALANCED for steady 30–60 FPS. The game adapts resolution automatically if frame time drops.</div>
+        <button id="settings-reset" class="ghost-btn">RESET PROGRESS</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ FIELD MANUAL ══════════════ -->
+  <div id="panel-intel" class="screen panel hidden">
+    <div class="panel-head">
+      <button class="back-btn" data-close="intel">← BACK</button>
+      <div><div class="eyebrow">FIELD MANUAL</div><h2>OPERATOR GUIDE</h2></div>
+    </div>
+    <div class="intel-grid">
+      <div class="intel-card"><div class="intel-num">01</div><h3>MOVE IN SILENCE</h3><p>Use the left stick / WASD to move. Crouch to reduce your profile and detection range. Vegetation and ridges break line of sight — stay low and use cover. Sprinting is fast but loud.</p></div>
+      <div class="intel-card"><div class="intel-num">02</div><h3>RANGE &amp; BALLISTICS</h3><p>Rounds travel, drop and drift. Range-find the target in your optic, then set your zero to match. Read the wind flag and hold off. Aim high for extreme distance or set an accurate zero.</p></div>
+      <div class="intel-card"><div class="intel-num">03</div><h3>BREATHE &amp; FIRE</h3><p>Hold the breath button / SPACE to steady the reticle. Long-range precision shots trigger the cinematic bullet camera. A headshot or distant kill awards bonus XP.</p></div>
+      <div class="intel-card"><div class="intel-num">04</div><h3>STAY HIDDEN</h3><p>The eye meter fills when you are spotted. Break contact behind cover and crouch. Gunshots alert patrols — silent kills and quick repositioning keep the enemy guessing.</p></div>
+      <div class="intel-card"><div class="intel-num">05</div><h3>OBJECTIVES</h3><p>Follow the amber compass marker. Interact with intelligence, ammo crates and extraction zones using the USE button. Optional intel caches award extra credits.</p></div>
+      <div class="intel-card"><div class="intel-num">06</div><h3>DESKTOP CONTROLS</h3><p><b>WASD</b> move · <b>Mouse</b> look · <b>LMB</b> fire · <b>RMB</b> scope · <b>R</b> reload · <b>C</b> crouch · <b>Shift</b> sprint · <b>Space</b> hold breath · <b>E</b> interact · <b>B</b> cycle zero · <b>Esc</b> pause.</p></div>
+    </div>
+  </div>
+
+  <!-- ══════════════ BRIEFING ══════════════ -->
+  <div id="briefing" class="screen panel hidden">
+    <div class="briefing-top">
+      <div class="eyebrow" id="brief-op">OPERATION 01</div>
+      <h2 id="brief-name">ASHES OF KALINOV</h2>
+      <div class="brief-meta"><span id="brief-location">KALINOV VILLAGE</span><i>•</i><span id="brief-time">14:30</span><i>•</i><span id="brief-weather">CLEAR</span><i>•</i><span id="brief-diff">THREAT: MODERATE</span></div>
+    </div>
+    <div class="briefing-body">
+      <div class="brief-col">
+        <div class="eyebrow">SITUATION</div>
+        <p id="brief-desc"></p>
+        <div class="eyebrow" style="margin-top:18px">PRIMARY OBJECTIVES</div>
+        <ul id="brief-objectives" class="brief-objectives"></ul>
+      </div>
+      <div class="brief-col side">
+        <div class="brief-map"><div class="map-grid"></div><div class="map-route"></div><div class="map-pin pin-start">A</div><div class="map-pin pin-target">X</div><div class="map-pin pin-exit">E</div><span class="map-label lbl-start">INSERTION</span><span class="map-label lbl-target">TARGET</span><span class="map-label lbl-exit">EXFIL</span></div>
+        <div class="loadout-brief">
+          <div class="eyebrow">LOADOUT</div>
+          <div id="brief-loadout" class="brief-loadout">M24 CARBINE · 4.0× · WOODLAND</div>
+          <div id="brief-wind" class="brief-wind">WIND: 2.1 m/s NE</div>
+        </div>
+      </div>
+    </div>
+    <div class="briefing-actions">
+      <button class="ghost-btn" data-close="briefing">ABORT</button>
+      <button id="btn-launch" class="cta">DEPLOY <span>→</span></button>
+    </div>
+  </div>
+
+  <!-- ══════════════ DEBRIEF ══════════════ -->
+  <div id="debrief" class="screen panel hidden">
+    <div class="debrief-head">
+      <div class="stamp success">MISSION<br>ACCOMPLISHED</div>
+      <div>
+        <div class="eyebrow">AFTER ACTION REPORT</div>
+        <h2 id="debrief-name">ASHES OF KALINOV</h2>
+        <div id="debrief-stars" class="stars">★★★</div>
+      </div>
+      <div class="debrief-score"><span>SCORE</span><b id="debrief-score">00000</b></div>
+    </div>
+    <div class="debrief-grid">
+      <div class="stat-box"><span>KILLS</span><b id="db-kills">0</b></div>
+      <div class="stat-box"><span>HEADSHOTS</span><b id="db-hs">0</b></div>
+      <div class="stat-box"><span>ACCURACY</span><b id="db-acc">0%</b></div>
+      <div class="stat-box"><span>LONGEST SHOT</span><b id="db-long">0 m</b></div>
+      <div class="stat-box"><span>TIME</span><b id="db-time">0:00</b></div>
+      <div class="stat-box"><span>STEALTH</span><b id="db-stealth">YES</b></div>
+    </div>
+    <div class="reward-row">
+      <div class="reward"><span>EXPERIENCE</span><b id="db-xp">+0 XP</b><div class="xp-bar"><i id="db-xp-fill"></i></div></div>
+      <div class="reward"><span>CREDITS</span><b id="db-credits">+0 ⌬</b></div>
+    </div>
+    <div class="debrief-actions">
+      <button class="ghost-btn" id="btn-debrief-menu">RETURN TO BASE</button>
+      <button class="ghost-btn" id="btn-debrief-retry">REPLAY</button>
+      <button class="cta" id="btn-debrief-next">NEXT OPERATION →</button>
+    </div>
+  </div>
+
+  <!-- ══════════════ FAILED ══════════════ -->
+  <div id="failed" class="screen panel hidden">
+    <div class="failed-inner">
+      <div class="stamp fail">OPERATOR<br>DOWN</div>
+      <h2>MISSION FAILED</h2>
+      <p id="fail-reason">You were eliminated by hostile fire.</p>
+      <div class="failed-actions">
+        <button class="ghost-btn" id="btn-fail-menu">RETURN TO BASE</button>
+        <button class="cta" id="btn-fail-retry">REDEPLOY</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ PAUSE ══════════════ -->
+  <div id="pause" class="screen panel hidden">
+    <div class="pause-inner">
+      <div class="eyebrow">OPERATION PAUSED</div>
+      <h2>TACTICAL HOLD</h2>
+      <button class="cta" id="btn-resume">RESUME OPERATION</button>
+      <button class="ghost-btn" id="btn-pause-settings">SETTINGS</button>
+      <button class="ghost-btn" id="btn-abort">ABORT MISSION</button>
+      <div class="pause-tip" id="pause-tip">Stay low. Watch the wind. One round is all you need.</div>
+    </div>
+  </div>
+
+  <!-- ══════════════ GLOBAL UI ══════════════ -->
+  <div id="toast"></div>
+  <div id="rotate">
+    <div class="rotate-icon">⟳</div>
+    <div>ROTATE YOUR DEVICE</div>
+    <small>LONGSHOT PROTOCOL is designed for landscape play</small>
+  </div>
+  <div id="pause-btn-mobile" class="hidden">☰</div>
+</div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
